@@ -4,6 +4,11 @@ on:
     - cron: '50 2 * * *'  # about 6:00 AM East Africa Time
     - cron: '50 14 * * *'  # about 6:00 PM East Africa Time
   workflow_dispatch:
+    inputs:
+      preview:
+        description: Preview only (do not post)
+        type: boolean
+        default: true
 permissions:
   contents: write
 jobs:
@@ -11,13 +16,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core && pip install requests pillow piper-tts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core && pip install requests pillow numpy kokoro-onnx soundfile
       - run: python post.py
         env:
           GROQ_KEY: ${{ secrets.GROK_API }}
           PIXABAY_KEY: ${{ secrets.PIXABAY_API }}
           BUFFER_KEY: ${{ secrets.BUFFER_API }}
           NICHE: ${{ vars.NICHE || secrets.NICHE }}
+          PREVIEW: ${{ inputs.preview }}
           GH_TOKEN: ${{ github.token }}
       - if: always()
         run: |
