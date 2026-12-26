@@ -4,8 +4,12 @@ E=os.environ;NICHE=E.get('NICHE') or 'short twist stories'
 
 def gemini(model,body):
     for i in range(4):
-        r=requests.post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',headers={'x-goog-api-key':E['GEMINI_KEY']},json=body,timeout=300)
+        r=requests.post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',headers={'x-goog-api-key':E['GEMINI_KEY'].strip()},json=body,timeout=300)
         if r.ok: return r.json()['candidates'][0]['content']['parts']
+        if r.status_code in (400,401,403,404):
+            try: m=r.json()['error']['message']
+            except Exception: m=r.text[:300]
+            raise RuntimeError(f'GEMINI REFUSED ({r.status_code}): {m}')
         time.sleep(30*(i+1))
     raise SystemExit('Gemini: '+r.text)
 
@@ -13,7 +17,7 @@ def script():
     old=open('log.txt').read()[-3000:] if os.path.exists('log.txt') else ''
     body={'contents':[{'parts':[{'text':f'Date {datetime.date.today()}. Write a 30-second faceless video that tells one short original story for the niche "{NICHE}". About 70 words. The first line must hook the viewer at once, tension builds, and the last line is a twist or payoff. Make it clearly fiction: invented characters only, no real people, not presented as news or a true event. End the caption with #fiction. Do not repeat these topics: {old}\nReply with only JSON: {{"title":"under 80 characters","caption":"post caption with 5 hashtags","lines":[{{"text":"max 9 words","photo":"2-4 word stock photo search matching the line"}}]}}'}]}],'tools':[{'google_search':{}}]}
     try: parts=gemini('gemini-3.8-flash',body)
-    except SystemExit: del body['tools'];parts=gemini('gemini-3.8-flash',body)
+    except (SystemExit, RuntimeError): del body['tools'];parts=gemini('gemini-3.8-flash',body)
     t=''.join(p.get('text','') for p in parts)
     return json.loads(t[t.index('{'):t.rindex('}')+1])
 
