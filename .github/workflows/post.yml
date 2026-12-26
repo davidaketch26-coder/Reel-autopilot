@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core && pip install requests pillow numpy kokoro-onnx soundfile
-      - run: python music.py
+      - run: python story.py
         env:
           GROQ_KEY: ${{ secrets.GROK_API }}
           PIXABAY_KEY: ${{ secrets.PIXABAY_API }}
