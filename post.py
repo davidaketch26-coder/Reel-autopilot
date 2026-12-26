@@ -1,6 +1,6 @@
 import os,json,base64,subprocess,time,wave,datetime,io,requests
 from PIL import Image,ImageDraw,ImageFont,ImageEnhance,ImageOps
-E=os.environ;NICHE=E.get('NICHE') or 'money tips'
+E=os.environ;NICHE=E.get('NICHE') or 'short twist stories'
 
 def gemini(model,body):
     for i in range(4):
@@ -11,7 +11,7 @@ def gemini(model,body):
 
 def script():
     old=open('log.txt').read()[-3000:] if os.path.exists('log.txt') else ''
-    body={'contents':[{'parts':[{'text':f'Date {datetime.date.today()}. Write a 30-second faceless video for the niche "{NICHE}". About 70 words, strong first line, accurate, no invented statistics. Do not repeat these topics: {old}\nReply with only JSON: {{"title":"under 80 characters","caption":"post caption with 5 hashtags","lines":[{{"text":"max 9 words","photo":"2-4 word stock photo search matching the line"}}]}}'}]}],'tools':[{'google_search':{}}]}
+    body={'contents':[{'parts':[{'text':f'Date {datetime.date.today()}. Write a 30-second faceless video that tells one short original story for the niche "{NICHE}". About 70 words. The first line must hook the viewer at once, tension builds, and the last line is a twist or payoff. Make it clearly fiction: invented characters only, no real people, not presented as news or a true event. End the caption with #fiction. Do not repeat these topics: {old}\nReply with only JSON: {{"title":"under 80 characters","caption":"post caption with 5 hashtags","lines":[{{"text":"max 9 words","photo":"2-4 word stock photo search matching the line"}}]}}'}]}],'tools':[{'google_search':{}}]}
     try: parts=gemini('gemini-3.8-flash',body)
     except SystemExit: del body['tools'];parts=gemini('gemini-3.8-flash',body)
     t=''.join(p.get('text','') for p in parts)
@@ -26,10 +26,11 @@ def voice(text):
     with wave.open('voice.wav') as w: return w.getnframes()/w.getframerate()
 
 def frame(i,line):
-    r=requests.get('https://api.pexels.com/v1/search',headers={'Authorization':E['PEXELS_KEY']},params={'query':line['photo'],'orientation':'portrait','per_page':1},timeout=60);r.raise_for_status()
-    p=r.json()['photos']
+    r=requests.get('https://pixabay.com/api/',params={'key':E['PIXABAY_KEY'],'q':line['photo'][:100],'image_type':'photo','orientation':'vertical','safesearch':'true','per_page':3},timeout=60)
+    if not r.ok: raise SystemExit(f'Pixabay error {r.status_code}: check PIXABAY_KEY')
+    p=r.json()['hits']
     img=Image.new('RGB',(1080,1920),(35,25,90))
-    if p: img=ImageOps.fit(Image.open(io.BytesIO(requests.get(p[0]['src']['large2x'],timeout=60).content)).convert('RGB'),(1080,1920))
+    if p: img=ImageOps.fit(Image.open(io.BytesIO(requests.get(p[0]['largeImageURL'],timeout=60).content)).convert('RGB'),(1080,1920))
     img=ImageEnhance.Brightness(img).enhance(.55);d=ImageDraw.Draw(img)
     f=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',76);rows=['']
     for w in line['text'].split():
