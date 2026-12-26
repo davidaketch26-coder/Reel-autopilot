@@ -63,5 +63,4 @@ def soundtrack(clips):
         start=max(0,at-int(SR*.2));x=f()[:n-start];a[start:start+len(x)]+=x;at+=len(c)
     sf.write('mix.wav',np.clip(a,-1,1),SR)
 
-post.script=script;post.soundtrack=soundtrack;post.picture=music.picture
-if __name__=='__main__': post.main()
+post.script=script;post.soundtrack=soundt
