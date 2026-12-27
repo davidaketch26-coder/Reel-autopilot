@@ -43,7 +43,7 @@ def publish(s,url):
         channels+=buffer('query($i:ChannelsInput!){channels(input:$i){id service}}',{'i':{'organizationId':o['id']}})['channels']
     for c in channels:
         if c['service'] not in ('youtube','tiktok','facebook'): continue
-        post={'channelId':c['id'],'text':s['caption'],'schedulingType':'automatic','mode':'shareNow','assets':[{'video':{'url':url}}]}
+        post={'channelId':c['id'],'text':s['caption'],'schedulingType':'automatic','mode':'addToQueue','assets':[{'video':{'url':url}}]}
         if c['service']=='youtube': post['metadata']={'youtube':{'title':s['title'][:100],'categoryId':'22'}}
         if c['service']=='facebook': post['metadata']={'facebook':{'type':'reel'}}
         try:
@@ -80,6 +80,11 @@ def script():
     draft=ask_groq(f'Write part {k} of {n} of a suspense story for a faceless reel. Niche: "{NICHE}". Characters (all adults): {state["cast"]}. Give each a first name. Exactly 12 lines of 9 to 12 words, simple English, one visible moment per line, each caused by the one before. Line 1 is a hook. End with {end}. Story so far: {state["story"]}\nPlan: {state["outline"]}\nFixed looks: {state["people"]}\nDo not repeat these titles: {old}\n"image" describes one photograph showing exactly that line: who (by name), body pose, what the hands hold, where the eyes look, the object in clear view, the place. "who" lists the names in the picture, empty if it shows only an object. Nobody looks at the camera.\nReply only JSON: {{"title":"","outline":["one sentence per part"],"people":{{"Name":"sex, age, ethnicity, skin tone, hair, facial hair, glasses or none, clothes"}},"summary":"","caption":"a question, then 5 hashtags including #fiction","lines":[{{"text":"","who":["Name"],"image":""}}]}}')
     d=ask_groq('You are a strict story editor. Fix any gap in logic, any line that does not follow from the one before, and any "image" that does not show exactly what its line says. Keep names, looks, 12 lines and the same JSON keys. Reply only with the corrected JSON.\n'+json.dumps(draft))
     if len(d.get('lines',[]))<10: d=draft
+    d={**draft,**d}
+    d['title']=d.get('title') or 'A mystery story'
+    d['caption']=d.get('caption') or 'What would you do? #story #mystery #suspense #shorts #fiction'
+    d['people']=d.get('people') or draft.get('people') or {}
+    for l in d['lines']: l['who']=l.get('who') or [];l['image']=l.get('image') or l['text']
     state['people']=state['people'] or d['people']
     state['outline']=state['outline'] or d.get('outline',[])
     state['story']+=f" Part {k}: {d.get('summary','')}"
