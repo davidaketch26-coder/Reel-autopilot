@@ -11,8 +11,8 @@ def narrate(lines):
         if not os.path.exists(f): subprocess.run(['curl','-sfL','-o',f,base+f],check=True)
     k=Kokoro('kokoro-v1.0.onnx','voices-v1.0.bin');out=[]
     for l in lines:
-        a,sr=k.create(l['text'],voice=E.get('VOICE') or 'am_michael',speed=1.0,lang='en-us')
-        out.append(np.concatenate([a,np.zeros(int(sr*.25))]))
+        a,sr=k.create(l['text'],voice=E.get('VOICE') or 'am_michael',speed=0.92,lang='en-us')
+        out.append(np.concatenate([a,np.zeros(int(sr*.45))]))
     return out
 
 def shade():
@@ -72,32 +72,32 @@ def script():
     try: state=json.load(open('series.json'))
     except Exception: state={}
     if not state:
-        cast=', '.join(f"{random.choice(['male','female'])}, {random.choice(AGES)}, {random.choice(PEOPLES)}" for _ in range(random.choice([1,1,2,2,3])))
-        parts=random.choice([3,4,5]) if random.random()<.4 else 1
-        state={'part':1,'parts':parts,'cast':cast,'people':{},'story':'','outline':[]}
+        cast=', '.join(f"{random.choice(['male','female'])}, {random.choice(AGES)}, {random.choice(PEOPLES)}" for _ in range(random.choice([1,1,2,2])))
+        state={'part':1,'parts':random.choice([3,4,5]) if random.random()<.4 else 1,'cast':cast,'people':{},'story':'','outline':[],'setting':''}
     k=state['part'];n=state['parts']
-    end='a clear ending that explains every clue' if k==n else 'a cliffhanger the next part continues'
-    draft=ask_groq(f'Write part {k} of {n} of a suspense story for a faceless reel. Niche: "{NICHE}". Characters (all adults): {state["cast"]}. Give each a first name. Exactly 12 lines of 9 to 12 words, simple English, one visible moment per line, each caused by the one before. Line 1 is a hook. End with {end}. Story so far: {state["story"]}\nPlan: {state["outline"]}\nFixed looks: {state["people"]}\nDo not repeat these titles: {old}\n"image" describes one photograph showing exactly that line: who (by name), body pose, what the hands hold, where the eyes look, the object in clear view, the place. "who" lists the names in the picture, empty if it shows only an object. Nobody looks at the camera.\nReply only JSON: {{"title":"","outline":["one sentence per part"],"people":{{"Name":"sex, age, ethnicity, skin tone, hair, facial hair, glasses or none, clothes"}},"summary":"","caption":"a question, then 5 hashtags including #fiction","lines":[{{"text":"","who":["Name"],"image":""}}]}}')
-    d=ask_groq('You are a strict story editor. Fix any gap in logic, any line that does not follow from the one before, and any "image" that does not show exactly what its line says. Keep names, looks, 12 lines and the same JSON keys. Reply only with the corrected JSON.\n'+json.dumps(draft))
-    if len(d.get('lines',[]))<10: d=draft
+    end='a satisfying, chilling final twist' if k==n else 'a cliffhanger that the next part continues from exactly'
+    draft=ask_groq(f'You are a horror film director, screenwriter and continuity supervisor. Write part {k} of {n} of an original psychological or supernatural horror film, no gore. Theme: "{NICHE}". Adult characters: {state["cast"]}. Exactly 9 scenes, 13 to 15 words of natural spoken narration each. Scene 1 hooks within 3 seconds, suspense rises every scene, end with {end}. Positions, clothes, weather, time, objects and injuries carry over unless the narration explains a change. Story so far: {state["story"]}\nPlan: {state["outline"]}\nCharacter bible: {state["people"]}\nSetting bible: {state["setting"]}\nDo not repeat these titles: {old}\nEach "image" shows only the exact narrated moment: who is there, action, body pose, facial expression, place, time, lighting, background and objects. "shot" is close-up, wide, over-the-shoulder, low angle or detail. "sfx" must match a visible action, else none; use silence just before the big reveal. Nobody looks at the camera.\nReply only JSON: {{"title":"short heading, max 6 words","setting":"","outline":["per part"],"people":{{"Name":"age, sex, skin tone, face, hair, body, clothing, distinguishing feature"}},"summary":"","caption":"a question and 5 hashtags including #fiction","lines":[{{"text":"","who":["Name"],"image":"","shot":"","move":"push_in, pull_out, pan_left or pan_right","sfx":"footsteps, creak, knock, breathing, thunder, whisper, glass, heartbeat, silence or none"}}]}}')
+    d=ask_groq('You are doing quality control before rendering. Fix any scene where the image does not match the narration, an action happens too early, a location, character, time or object changes without reason, a sound has no visible cause, or the ending fails. Keep the same JSON keys and 9 scenes. Reply only with the corrected JSON.\n'+json.dumps(draft))
+    if len(d.get('lines',[]))<6: d=draft
     d={**draft,**d}
-    d['title']=d.get('title') or 'A mystery story'
-    d['caption']=d.get('caption') or 'What would you do? #story #mystery #suspense #shorts #fiction'
-    d['people']=d.get('people') or draft.get('people') or {}
-    for l in d['lines']: l['who']=l.get('who') or [];l['image']=l.get('image') or l['text']
-    state['people']=state['people'] or d['people']
+    d['title']=d.get('title') or 'The Night Visitor'
+    state['people']=state['people'] or d.get('people',{})
+    state['setting']=state['setting'] or d.get('setting','')
     state['outline']=state['outline'] or d.get('outline',[])
     state['story']+=f" Part {k}: {d.get('summary','')}"
-    if k<n: call=f'Follow and subscribe to watch part {k+1}.';d['title']=f"{d['title'][:80]} (Part {k} of {n})"
-    else: call='Follow and subscribe for more stories.'
-    d['caption']=call+' '+d['caption']
-    d['lines'].append(dict(d['lines'][-1],text=call))
-    for i,l in enumerate(d['lines']): l['photo']=i
-    d['mood']=''
-    shots.clear();shots.extend(d['lines'])
-    print('STUDIO V8: part',k,'of',n,'|',state['cast'],'| music track',count%24+1)
+    d['head']=d['title'][:50]+(f' - Part {k}' if n>1 else '')
+    d['title']=d['head']
+    call=f'Follow and subscribe to watch part {k+1}.' if k<n else 'Follow and subscribe for more stories.'
+    d['caption']=call+' '+(d.get('caption') or '#horror #scary #story #shorts #fiction')
+    for i,l in enumerate(d['lines']): l.update(photo=i,head=d['head'],who=l.get('who') or [],image=l.get('image') or l['text'])
+    d['lines'].append(dict(d['lines'][-1],text=call,sfx='none'))
+    d['mood']='';shots.clear();shots.extend(d['lines']);made.clear();cues.clear()
+    cues.extend(l.get('sfx','none') for l in d['lines'])
+    json.dump({'id':int(time.time()),'part':k,'parts':n,'bible':state['people'],**d},open('story.json','w'),indent=1)
+    print('HORROR V10: part',k,'of',n,'|',d['head'])
     return d
 
+made={};cues=[]
 def cloud(model,**kw):
     account=E.get('CF_ACCOUNT','').strip();token=E.get('CF_TOKEN','').strip()
     r=requests.post(f'https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/black-forest-labs/{model}',headers={'Authorization':'Bearer '+token},timeout=240,**kw)
@@ -129,26 +129,39 @@ def portrait(name):
 
 shots=[]
 def picture(i,mood):
+    if shots[i]['text'].startswith('Follow and') and i-1 in made: return made[i-1]
     l=shots[i];names=[x for x in l['who'] if x in state['people']][:3]
     who=' '.join(f"{x} is the person in image {j}: {state['people'][x]}." for j,x in enumerate(names))
-    prompt=f"Photorealistic cinematic film still, vertical, full frame with no borders. {l['image']}. {who} Keep each face, hair and clothing exactly as in the reference images, but use the new pose described. Candid moment, eyes on the action, never looking at the camera. Natural hands. No text."
-    return trim(draw_picture(prompt,[portrait(x) for x in names]))
+    prompt=f"Photorealistic cinematic film still, vertical, full frame with no borders. {l.get('shot','')} shot: {l['image']}. {state.get('setting','')}. {who} Keep each face, hair and clothing exactly as in the reference images, but use the new pose described. Candid moment, eyes on the action, never looking at the camera. Natural hands. No text, logos, brand names, trademarks or watermarks."
+    made[i]=trim(draw_picture(prompt,[portrait(x) for x in names]));return made[i]
+
+def heading(img,text):
+    d=ImageDraw.Draw(img);f=ImageFont.truetype(FONT,58);rows=['']
+    for w in text.upper().split():
+        t=(rows[-1]+' '+w).strip()
+        if d.textlength(t,font=f)>920 and rows[-1]: rows.append(w)
+        else: rows[-1]=t
+    for n,r in enumerate(rows):
+        y=200+n*92;half=d.textlength(r,font=f)/2+28
+        d.rounded_rectangle((W/2-half,y-42,W/2+half,y+42),18,fill=(150,0,0))
+        d.text((W/2,y),r,font=f,fill='white',anchor='mm')
 
 def render(lines,clips,pics):
     p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i','mix.wav','-c:v','libx264','-preset','veryfast','-crf','21','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart','reel.mp4'],stdin=subprocess.PIPE)
     over=shade();total=sum(map(len,clips))/SR;done=0
-    for n,(l,c,img) in enumerate(zip(lines,clips,pics)):
-        dur=len(c)/SR;words=l['text'].upper().split();weights=np.cumsum([len(w)+1 for w in words])
+    for l,c,img in zip(lines,clips,pics):
+        dur=len(c)/SR;words=l['text'].upper().split();weights=np.cumsum([len(w)+1 for w in words]);move=l.get('move','push_in')
         for k in range(round((done+dur)*FPS)-round(done*FPS)):
-            t=k/FPS;second=t>dur/2;move=(t%(dur/2))/(dur/2)
-            scale=(.82-.05*move if second else 1-.07*move if n%2 else .93+.07*move)-.04*max(0,1-t/.15)
-            cw,ch=1188*scale,2112*scale;x,y=(1188-cw)/2,(2112-ch)*(.4 if second else .5)
+            t=k/FPS;m=t/dur
+            z=.96-.1*m if move=='push_in' else .86+.1*m if move=='pull_out' else .88
+            if dur>5 and m>.55: z-=.1
+            fx=m if move=='pan_right' else 1-m if move=='pan_left' else .5
+            cw,ch=1188*z,2112*z;x,y=(1188-cw)*fx,(2112-ch)*.45
             fr=img.resize((W,H),Image.BICUBIC,box=(x,y,x+cw,y+ch))
-            fr.paste(over,(0,0),over)
-            i=min(len(words)-1,int(np.searchsorted(weights,weights[-1]*t/max(dur-.25,.1),'right')))
-            g=i//3*3;start=(weights[g-1] if g else 0)/weights[-1]*(dur-.25)
+            fr.paste(over,(0,0),over);heading(fr,l['head'])
+            i=min(len(words)-1,int(np.searchsorted(weights,weights[-1]*t/max(dur-.45,.1),'right')))
+            g=i//3*3;start=(weights[g-1] if g else 0)/weights[-1]*(dur-.45)
             caption(fr,words[g:g+3],i-g,max(0,t-start))
-            ImageDraw.Draw(fr).rectangle((0,H-14,W*(done+t)/total,H),fill=(255,214,0))
             p.stdin.write(fr.tobytes())
         done+=dur
     p.stdin.close()
@@ -203,22 +216,30 @@ def heartbeat(): x=t(.8);return sine(65,x)*(np.exp(-x*14)+np.exp(-((x-.28)%9)*14
 def thunder(): x=t(1.2);return noise(len(x),120)*np.exp(-x*2.5)*3
 def sting(): x=t(.7);return sum(sine(f,x) for f in (622,659,932))*np.exp(-x*5)*.09
 
+def footsteps(): x=t(1.6);return noise(len(x),30)*sum(np.exp(-((x-d)%9)*35) for d in (0,.45,.9,1.35))*.9
+def breathing(): x=t(2.2);return noise(len(x),14)*np.sin(np.pi*x*1.8)**4*.5
+def whisper(): x=t(1.5);return np.diff(noise(len(x)+1,2))*(np.sin(2*np.pi*3.5*x)**2)*np.sin(np.pi*x/1.5)*.25
+def glass(): x=t(.9);return (noise(len(x),1)*.12+sine(2800,x)*.05+sine(4300,x)*.04)*np.exp(-x*6)
+
 def soundtrack(clips):
     n=sum(map(len,clips))+SR
     v=np.concatenate(clips+[np.zeros(SR)]);v*=.9/max(np.abs(v).max(),.01)
-    a=v+track(n)*np.minimum(1,(n-np.arange(n))/SR)
-    fx=[whoosh,swell,glitch,chime,creak,knock,heartbeat,thunder]
-    cues=[boom]+(random.sample(fx,8)+random.sample(fx,8))[:len(clips)-2]+[sting]
-    at=0
-    for f,c in zip(cues,clips):
-        start=max(0,at-int(SR*.2));x=f()[:n-start];a[start:start+len(x)]+=x;at+=len(c)
-    sf.write('mix.wav',np.clip(a,-1,1),SR)
+    music=track(n)*np.linspace(.5,1.25,n)*np.minimum(1,(n-np.arange(n))/SR)
+    music+=noise(n,200)*.12
+    kit={'footsteps':footsteps,'creak':creak,'knock':knock,'breathing':breathing,'thunder':thunder,'whisper':whisper,'glass':glass,'heartbeat':heartbeat}
+    at=0;a=np.zeros(n)
+    for cue,c in zip(cues,clips):
+        if cue=='silence': music[max(0,at-SR):at+SR//2]*=.05
+        elif cue in kit:
+            x=kit[cue]()[:n-at];a[at:at+len(x)]+=x*.6
+        at+=len(c)
+    sf.write('mix.wav',np.clip(v+music+a,-1,1),SR)
 
 def main():
     s=script();L=s['lines'];clips=narrate(L);soundtrack(clips)
     render(L,clips,[picture(l['photo'],s['mood']) for l in L])
     tag=f"reel-{int(time.time())}";repo=E['GITHUB_REPOSITORY']
-    subprocess.run(['gh','release','create',tag,'reel.mp4','--title',tag,'--notes',s['title']],check=True)
+    subprocess.run(['gh','release','create',tag,'reel.mp4','story.json','--title',tag,'--notes',s['title']],check=True)
     open('log.txt','a').write(s['title']+'\n')
     if E.get('PREVIEW')=='true': print('PREVIEW ONLY: watch it under Releases. Nothing was posted.')
     else: publish_and_save(s,f'https://github.com/{repo}/releases/download/{tag}/reel.mp4')
