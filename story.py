@@ -17,7 +17,7 @@ def narrate(lines):
 
 def shade():
     y,x=np.mgrid[0:H,0:W]
-    a=np.clip(((x/W-.5)**2+(y/H-.5)**2)*1.6,0,.75)+.35*np.exp(-((y-1250)/230)**2)
+    a=np.clip(((x/W-.5)**2+(y/H-.5)**2)*1.6,0,.75)+.35*np.exp(-((y-1430)/230)**2)
     s=Image.new('RGBA',(W,H));s.putalpha(Image.fromarray((np.clip(a,0,.8)*255).astype('uint8')));return s
 
 def caption(img,words,active,age):
@@ -27,7 +27,7 @@ def caption(img,words,active,age):
         if rows[-1] and d.textlength(' '.join([words[j] for j in rows[-1]]+[w]),font=f)>940: rows.append([])
         rows[-1].append(i)
     for n,row in enumerate(rows):
-        x=(W-d.textlength(' '.join(words[i] for i in row),font=f))/2;y=1250+(n-(len(rows)-1)/2)*125
+        x=(W-d.textlength(' '.join(words[i] for i in row),font=f))/2;y=1430+(n-(len(rows)-1)/2)*125
         for i in row:
             d.text((x,y),words[i],font=f,anchor='lm',fill=(255,214,0) if i==active else 'white',stroke_width=8,stroke_fill='black')
             x+=d.textlength(words[i]+' ',font=f)
@@ -42,7 +42,7 @@ def publish(s,url):
     for o in buffer('query{account{organizations{id}}}')['account']['organizations']:
         channels+=buffer('query($i:ChannelsInput!){channels(input:$i){id service}}',{'i':{'organizationId':o['id']}})['channels']
     for c in channels:
-        if c['service'] not in ('youtube','tiktok','facebook'): continue
+        if c['service'] not in s.get('services',('tiktok','facebook')): continue
         post={'channelId':c['id'],'text':s['caption'],'schedulingType':'automatic','mode':'addToQueue','assets':[{'video':{'url':url}}]}
         if c['service']=='youtube': post['metadata']={'youtube':{'title':s['title'][:100],'categoryId':'1','madeForKids':False,'isAiGenerated':True}}
         if c['service']=='tiktok': post['metadata']={'tiktok':{'isAiGenerated':True}}
@@ -67,11 +67,11 @@ def ask_groq(text):
         time.sleep(65)
     raise SystemExit(f'GROQ REFUSED ({r.status_code}): {r.text[:300]}')
 
-STYLE='High-quality cinematic 3D cartoon animation, clearly animated not photographic, original characters not from any franchise, expressive faces, moody cinematic light, stylish teen adventure look, mature not babyish, atmospheric mystery'
-CREATURES={'Mossback':'a huge gentle-looking tree-bark troll, green moss fur on its back, small round amber eyes, two stubby wooden horns, very long arms',
- 'Pip Shadow':'a knee-high round inky black shadow creature, big glowing white oval eyes, two curly smoke antennae, tiny hands',
- 'Gloop':'a waist-high translucent teal jelly creature, three eyes on short stalks, wide goofy mouth, red rain boot on one foot',
- 'Lanternjaw':'a tall skinny purple creature, soft spiky fur, a glowing yellow lantern hanging from its antler, big green eyes, patched scarf'}
+STYLE='High-quality cinematic 3D animation, creatures are eerie menacing monsters with real anatomy, limbs, claws and teeth, never round blobs or cute mascots, no gore, clearly animated not photographic, original characters not from any franchise, expressive faces, moody cinematic light, stylish teen adventure look, mature not babyish, atmospheric mystery'
+CREATURES={'Mossback':'a towering hunched forest beast of gnarled bark and hanging moss, long sinewy arms ending in hooked root claws, jagged antlers, deep-set burning amber eyes, wide mouth of splintered wooden fangs',
+ 'Pip Shadow':'a lean crouching shadow stalker with a long spine, four thin jointed limbs, long black claws, a narrow horned head, slit glowing white eyes, needle teeth, smoke trailing from its back',
+ 'Gloop':'a hulking swamp creature with slick dark teal scaly skin, a ridged back fin, webbed clawed hands, four yellow eyes, a wide jaw full of pointed teeth, dripping weeds',
+ 'Lanternjaw':'a very tall gaunt purple-black creature with an underbite of long curved fangs, spindly limbs, ragged spiky fur, a sickly glowing lantern lure on a stalk, small piercing green eyes'}
 HUMANS={'Zuri':('a 16-year-old Black girl, two round hair puffs, yellow raincoat, red sneakers','af_sky'),
  'Kofi':('a 17-year-old Black boy, short hair, round glasses, green hoodie, blue backpack','am_puck'),
  'Meera':('a 19-year-old South Asian woman, long braid, purple jacket, star hair clip','af_bella'),
@@ -80,18 +80,18 @@ current=''
 
 def script():
     global state,current
-    try: state=json.load(open('series.json'))
+    try: state=json.load(open(SERIES))
     except Exception: state={}
     try: past=json.load(open('universe.json'))[-12:]
     except Exception: past=[]
-    if state.get('v')!=13:
-        state={'v':13,'part':1,'parts':random.choice([3,4,5]) if random.random()<.35 else 1,'creature':random.choice(list(CREATURES)),'humans':random.sample(list(HUMANS),random.choice([1,2])),'story':'','outline':[],'setting':''}
+    if state.get('v')!=19:
+        state={'v':19,'part':1,'parts':random.choice([3,4,5]) if random.random()<.35 else 1,'creature':random.choice(list(CREATURES)),'humans':random.sample(list(HUMANS),random.choice([1,2])),'story':'','outline':[],'setting':''}
     state.setdefault('track',count)
     k=state['part'];n=state['parts'];current=state['creature']
     people={current:CREATURES[current],**{h:HUMANS[h][0] for h in state['humans']}}
     end='a memorable happy or surprising ending' if k==n else 'a cliffhanger the next part continues exactly'
     tone=random.choice(['spooky mystery','clever mystery','treasure adventure','survival adventure without injury','strange discovery'])
-    draft=ask_groq(f'You are an animated film director and screenwriter making part {k} of {n} of an original story family-friendly mystery and adventure with strong teen and general audience appeal, never preschool style: smart clues, real stakes, natural dialogue, no baby talk, moral lectures or nursery humour. Tone: {tone}. Let the story decide the setting and vary it: city rooftops, coast, forest, school, station, desert, space or anywhere it needs. No gore, injury, death, weapons or cruelty; nobody is taken or harmed; never suggest the creature is real. Characters, never change them: {people}. Story so far: {state["story"]}\nPlan: {state["outline"]}\nSetting: {state["setting"]}\nPast episodes, do not repeat their plots: {past}\nExactly 9 scenes, 11 to 12 words each, each following from the one before. Scene 1 is a visually surprising hook, then introduce, build the mystery, twist, and {end}. A scene may be a short quote spoken by one character: then set speaker to that name, else narrator. Each "who" lists every character visible. Each "image" names each character, has at most two characters, shows only the exact narrated moment: who, where they stand, action, facial expression, background, time, weather, lighting, objects. "cta" is one playful, not frightening, line asking viewers to like and subscribe{" to see what happens next" if k<n else ""}.\nReply only JSON: {{"title":"max 6 words","setting":"","outline":["per part"],"summary":"","cta":"","caption":"a question and 5 hashtags","lines":[{{"text":"","speaker":"","who":["Name"],"image":"","shot":"","move":"push_in, pull_out, pan_left or pan_right","weather":"rain, fog, fireflies, leaves, snow or none","sfx":"footsteps, creak, knock, engine, creature, wind, crickets, heartbeat, magic, silence or none"}}]}}')
+    draft=ask_groq(f'You are an animated film director and screenwriter making part {k} of {n} of an original story family-friendly mystery and adventure with strong teen and general audience appeal, never preschool style: smart clues, real stakes, natural dialogue, no baby talk, moral lectures or nursery humour. Tone: {tone}. Let the story decide the setting and vary it: city rooftops, coast, forest, school, station, desert, space or anywhere it needs. No gore, injury, death, weapons or cruelty; nobody is taken or harmed; never suggest the creature is real. Characters, never change them: {people}. Story so far: {state["story"]}\nPlan: {state["outline"]}\nSetting: {state["setting"]}\nPast episodes, do not repeat their plots: {past}\nExactly 9 scenes, 11 to 12 words each, each following from the one before. Scene 1 is a visually surprising hook, then introduce, build the mystery, twist, and {end}. A scene may be a short quote spoken by one character: then set speaker to that name, else narrator. Each "who" lists only characters physically present in that shot; someone heard by voice, phone, radio or memory is never listed or drawn, and there are no holograms or floating portraits unless the story truly needs one. Each "image" names each character, has at most two characters, shows only the exact narrated moment: who, where they stand, action, facial expression, background, time, weather, lighting, objects. "cta" is one playful, not frightening, line asking viewers to like and subscribe{" to see what happens next" if k<n else ""}.\nReply only JSON: {{"title":"max 6 words","setting":"","outline":["per part"],"summary":"","cta":"","caption":"a question and 5 hashtags","lines":[{{"text":"","speaker":"","who":["Name"],"image":"","shot":"","move":"push_in, pull_out, pan_left or pan_right","weather":"rain, fog, fireflies, leaves, snow or none","sfx":"footsteps, creak, knock, engine, creature, wind, crickets, heartbeat, magic, silence or none"}}]}}')
     d=ask_groq('Quality control: fix any scene where the image does not match its line, something happens too early, place, time, weather or positions change without reason, a sound has no visible cause, content feels babyish or is too disturbing for a family, or the ending fails. Keep the same JSON keys and 9 scenes. Reply only corrected JSON.\n'+json.dumps(draft))
     if len(d.get('lines',[]))<6: d=draft
     d={**draft,**d}
@@ -99,7 +99,7 @@ def script():
     state['setting']=state['setting'] or d.get('setting','')
     state['outline']=state['outline'] or d.get('outline',[])
     state['story']+=f" Part {k}: {d.get('summary','')}"
-    d['title']=(d.get('title') or 'The Night Visitor')[:50]+(f' - Part {k}' if n>1 else '')
+    d['title']=(d.get('title') or 'The Night Visitor')[:50]+(f' - Part {k} of {n}' if n>1 else '')
     call=d.get('cta') or 'Like and subscribe for another creature story!'
     d['caption']=call+' '+(d.get('caption') or '#cartoon #animation #story #shorts #fiction')
     for i,l in enumerate(d['lines']):
@@ -109,10 +109,11 @@ def script():
     cues.extend(l.get('sfx','none') for l in d['lines'])
     record.update(title=d['title'],creature=current,summary=d.get('summary',''))
     json.dump({'id':int(time.time()),'part':k,'parts':n,'bible':people,**d},open('story.json','w'),indent=1)
-    print('CARTOON V17: part',k,'of',n,'|',current,'|',d['title'])
+    print('CARTOON V19: part',k,'of',n,'|',current,'|',d['title'])
     return d
 
 made={};cues=[];record={}
+SERIES='preview_series.json' if os.environ.get('PREVIEW')=='true' else 'series.json'
 def cloud(model,**kw):
     account=E.get('CF_ACCOUNT','').strip();token=E.get('CF_TOKEN','').strip()
     r=requests.post(f'https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/black-forest-labs/{model}',headers={'Authorization':'Bearer '+token},timeout=240,**kw)
@@ -135,22 +136,22 @@ def trim(img):
     return ImageOps.fit(img,(1188,2112),Image.LANCZOS)
 
 def portrait(name):
-    try: saved=json.load(open('refs13.json'))
+    try: saved=json.load(open('refs19.json'))
     except Exception: saved={}
     if name not in saved:
         img=draw_picture(f"{STYLE}. Character design reference, full body, front view, plain grey background: {state['people'][name]}.",size=(512,512))
         img.thumbnail((448,448));b=io.BytesIO();img.save(b,'JPEG',quality=88)
         saved[name]=base64.b64encode(b.getvalue()).decode()
-        json.dump(saved,open('refs13.json','w'));subprocess.run(['git','add','refs13.json'])
+        json.dump(saved,open('refs19.json','w'));subprocess.run(['git','add','refs19.json'])
     return base64.b64decode(saved[name])
 
 shots=[]
 def picture(i,mood):
     if shots[i]['text'].startswith('Follow and') and i-1 in made: return made[i-1]
-    l=shots[i];said=l['image']+' '+l['text']
+    l=shots[i];said=l['image']
     names=[x for x in state['people'] if x in l['who'] or x in said][:4]
     who=' '.join(f"{x} is the character in image {j}: {state['people'][x]}." for j,x in enumerate(names))
-    prompt=f"{STYLE}. Vertical, full frame with no borders. {l.get('shot','')} shot: {l['image']}. {state.get('setting','')}. {who} Exactly {len(names)} named character(s), each appearing only once, never cloned or duplicated, no other people or creatures. Keep each face, body, colours, size and clothing exactly as in the reference images, but use the new pose described. Candid moment, eyes on the action, never looking at the camera. Natural hands. No text, logos, brand names, trademarks or watermarks."
+    prompt=f"{STYLE}. Vertical, full frame with no borders. {l.get('shot','')} shot: {l['image']}. {state.get('setting','')}. {who} {f'Exactly {len(names)} character(s) in the whole picture, each once.' if names else 'An empty scene showing only the place and objects, completely deserted.'} Keep each face, body, colours, size and clothing exactly as in the reference images, but use the new pose described. Candid moment, eyes on the action, never looking at the camera. Natural hands. No text, logos, brand names, trademarks or watermarks."
     made[i]=trim(draw_picture(prompt,[portrait(x) for x in names]));return made[i]
 
 def heading(img,text):
@@ -197,11 +198,11 @@ def render(lines,clips,pics):
 
 def save():
     nxt=dict(state,part=state['part']+1) if state['part']<state['parts'] else {}
-    json.dump(nxt,open('series.json','w'))
+    json.dump(nxt,open(SERIES,'w'))
     try: past=json.load(open('universe.json'))
     except Exception: past=[]
     json.dump((past+[record])[-200:],open('universe.json','w'));subprocess.run(['git','add','universe.json'])
-    subprocess.run(['git','add','series.json'])
+    subprocess.run(['git','add',SERIES])
 
 real_publish=publish
 def publish_and_save(s,url):
@@ -281,13 +282,24 @@ def soundtrack(clips):
         at+=len(c)
     sf.write('mix.wav',np.clip(v+music+a,-1,1),SR)
 
+def youtube_run():
+    try: y=json.load(open('youtube.json'))
+    except Exception: print('No new reel for YouTube yet.');return
+    if y.get('sent'): print('Already sent to YouTube.');return
+    real_publish(dict(y,services=('youtube',)),y['url'])
+    json.dump(dict(y,sent=True),open('youtube.json','w'));subprocess.run(['git','add','youtube.json'])
+
 def main():
+    if E.get('YOUTUBE')=='true': return youtube_run()
     s=script();L=s['lines'];clips=narrate(L);soundtrack(clips)
     render(L,clips,[picture(l['photo'],s['mood']) for l in L])
     tag=f"reel-{int(time.time())}";repo=E['GITHUB_REPOSITORY']
     subprocess.run(['gh','release','create',tag,'reel.mp4','story.json','--title',tag,'--notes',s['title']],check=True)
     open('log.txt','a').write(s['title']+'\n')
-    if E.get('PREVIEW')=='true': print('PREVIEW ONLY: watch it under Releases. Nothing was posted.')
-    else: publish_and_save(s,f'https://github.com/{repo}/releases/download/{tag}/reel.mp4')
+    if E.get('PREVIEW')=='true': save();print('PREVIEW ONLY: watch it under Releases. Nothing was posted.')
+    else:
+        url=f'https://github.com/{repo}/releases/download/{tag}/reel.mp4'
+        json.dump({'url':url,'title':s['title'],'caption':s['caption']},open('youtube.json','w'));subprocess.run(['git','add','youtube.json'])
+        publish_and_save(s,url)
 
 if __name__=='__main__': main()
