@@ -23,7 +23,6 @@ jobs:
       - run: python story.py
         env:
           GROQ_KEY: ${{ secrets.GROK_API }}
-          PIXABAY_KEY: ${{ secrets.PIXABAY_API }}
           BUFFER_KEY: ${{ secrets.BUFFER_API }}
           NICHE: ${{ vars.NICHE || secrets.NICHE }}
           PREVIEW: ${{ inputs.preview }}
