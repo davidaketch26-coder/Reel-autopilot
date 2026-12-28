@@ -11,7 +11,7 @@ def narrate(lines):
         if not os.path.exists(f): subprocess.run(['curl','-sfL','-o',f,base+f],check=True)
     k=Kokoro('kokoro-v1.0.onnx','voices-v1.0.bin');out=[]
     for l in lines:
-        a,sr=k.create(l['text'],voice=l.get('voice') or E.get('VOICE') or 'am_michael',speed=0.92,lang='en-us')
+        a,sr=k.create(l['text'],voice='am_michael',speed=0.92,lang='en-us')
         out.append(np.concatenate([a,np.zeros(int(sr*.45))]))
     return out
 
@@ -91,7 +91,7 @@ def script():
     people={current:CREATURES[current],**{h:HUMANS[h][0] for h in state['humans']}}
     end='a memorable happy or surprising ending' if k==n else 'a cliffhanger the next part continues exactly'
     tone=random.choice(['spooky mystery','clever mystery','treasure adventure','survival adventure without injury','strange discovery'])
-    draft=ask_groq(f'You are an animated film director and screenwriter making part {k} of {n} of an original story family-friendly mystery and adventure with strong teen and general audience appeal, never preschool style: smart clues, real stakes, natural dialogue, no baby talk, moral lectures or nursery humour. Tone: {tone}. Let the story decide the setting and vary it: city rooftops, coast, forest, school, station, desert, space or anywhere it needs. No gore, injury, death, weapons or cruelty; nobody is taken or harmed; never suggest the creature is real. Characters, never change them: {people}. Story so far: {state["story"]}\nPlan: {state["outline"]}\nSetting: {state["setting"]}\nPast episodes, do not repeat their plots: {past}\nExactly 9 scenes, 13 to 15 words each, each following from the one before. Scene 1 is a visually surprising hook, then introduce, build the mystery, twist, and {end}. A scene may be a short quote spoken by one character: then set speaker to that name, else narrator. Each "image" shows only the exact narrated moment: who, where they stand, action, facial expression, background, time, weather, lighting, objects. "cta" is one playful, not frightening, line asking viewers to like and subscribe{" to see what happens next" if k<n else ""}.\nReply only JSON: {{"title":"max 6 words","setting":"","outline":["per part"],"summary":"","cta":"","caption":"a question and 5 hashtags","lines":[{{"text":"","speaker":"","who":["Name"],"image":"","shot":"","move":"push_in, pull_out, pan_left or pan_right","weather":"rain, fog, fireflies, leaves, snow or none","sfx":"footsteps, creak, knock, engine, creature, wind, crickets, heartbeat, magic, silence or none"}}]}}')
+    draft=ask_groq(f'You are an animated film director and screenwriter making part {k} of {n} of an original story family-friendly mystery and adventure with strong teen and general audience appeal, never preschool style: smart clues, real stakes, natural dialogue, no baby talk, moral lectures or nursery humour. Tone: {tone}. Let the story decide the setting and vary it: city rooftops, coast, forest, school, station, desert, space or anywhere it needs. No gore, injury, death, weapons or cruelty; nobody is taken or harmed; never suggest the creature is real. Characters, never change them: {people}. Story so far: {state["story"]}\nPlan: {state["outline"]}\nSetting: {state["setting"]}\nPast episodes, do not repeat their plots: {past}\nExactly 9 scenes, 11 to 12 words each, each following from the one before. Scene 1 is a visually surprising hook, then introduce, build the mystery, twist, and {end}. A scene may be a short quote spoken by one character: then set speaker to that name, else narrator. Each "who" lists every character visible. Each "image" names each character, has at most two characters, shows only the exact narrated moment: who, where they stand, action, facial expression, background, time, weather, lighting, objects. "cta" is one playful, not frightening, line asking viewers to like and subscribe{" to see what happens next" if k<n else ""}.\nReply only JSON: {{"title":"max 6 words","setting":"","outline":["per part"],"summary":"","cta":"","caption":"a question and 5 hashtags","lines":[{{"text":"","speaker":"","who":["Name"],"image":"","shot":"","move":"push_in, pull_out, pan_left or pan_right","weather":"rain, fog, fireflies, leaves, snow or none","sfx":"footsteps, creak, knock, engine, creature, wind, crickets, heartbeat, magic, silence or none"}}]}}')
     d=ask_groq('Quality control: fix any scene where the image does not match its line, something happens too early, place, time, weather or positions change without reason, a sound has no visible cause, content feels babyish or is too disturbing for a family, or the ending fails. Keep the same JSON keys and 9 scenes. Reply only corrected JSON.\n'+json.dumps(draft))
     if len(d.get('lines',[]))<6: d=draft
     d={**draft,**d}
@@ -104,13 +104,12 @@ def script():
     d['caption']=call+' '+(d.get('caption') or '#cartoon #animation #story #shorts #fiction')
     for i,l in enumerate(d['lines']):
         l.update(photo=i,head=d['title'],who=l.get('who') or [],image=l.get('image') or l['text'])
-        if l.get('speaker') in state['humans']: l['voice']=HUMANS[l['speaker']][1]
     last=dict(d['lines'][-1],text=call,sfx='none');last.pop('voice',None);d['lines'].append(last)
     d['mood']='';shots.clear();shots.extend(d['lines']);made.clear();cues.clear()
     cues.extend(l.get('sfx','none') for l in d['lines'])
     record.update(title=d['title'],creature=current,summary=d.get('summary',''))
     json.dump({'id':int(time.time()),'part':k,'parts':n,'bible':people,**d},open('story.json','w'),indent=1)
-    print('CARTOON V15: part',k,'of',n,'|',current,'|',d['title'])
+    print('CARTOON V17: part',k,'of',n,'|',current,'|',d['title'])
     return d
 
 made={};cues=[];record={}
@@ -148,9 +147,10 @@ def portrait(name):
 shots=[]
 def picture(i,mood):
     if shots[i]['text'].startswith('Follow and') and i-1 in made: return made[i-1]
-    l=shots[i];names=[x for x in l['who'] if x in state['people']][:4]
+    l=shots[i];said=l['image']+' '+l['text']
+    names=[x for x in state['people'] if x in l['who'] or x in said][:4]
     who=' '.join(f"{x} is the character in image {j}: {state['people'][x]}." for j,x in enumerate(names))
-    prompt=f"{STYLE}. Vertical, full frame with no borders. {l.get('shot','')} shot: {l['image']}. {state.get('setting','')}. {who} Keep each face, body, colours, size and clothing exactly as in the reference images, but use the new pose described. Candid moment, eyes on the action, never looking at the camera. Natural hands. No text, logos, brand names, trademarks or watermarks."
+    prompt=f"{STYLE}. Vertical, full frame with no borders. {l.get('shot','')} shot: {l['image']}. {state.get('setting','')}. {who} Exactly {len(names)} named character(s), each appearing only once, never cloned or duplicated, no other people or creatures. Keep each face, body, colours, size and clothing exactly as in the reference images, but use the new pose described. Candid moment, eyes on the action, never looking at the camera. Natural hands. No text, logos, brand names, trademarks or watermarks."
     made[i]=trim(draw_picture(prompt,[portrait(x) for x in names]));return made[i]
 
 def heading(img,text):
@@ -182,7 +182,7 @@ def render(lines,clips,pics):
         for k in range(round((done+dur)*FPS)-round(done*FPS)):
             t=k/FPS;m=t/dur
             z=.96-.1*m if move=='push_in' else .86+.1*m if move=='pull_out' else .88
-            if dur>5 and m>.55: z-=.1
+            if dur>4 and m>.5: z-=.14
             fx=m if move=='pan_right' else 1-m if move=='pan_left' else .5
             cw,ch=1188*z,2112*z;x,y=(1188-cw)*fx,(2112-ch)*.45
             fr=img.resize((W,H),Image.BICUBIC,box=(x,y,x+cw,y+ch))
