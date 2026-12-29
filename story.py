@@ -11,7 +11,7 @@ def narrate(lines):
         if not os.path.exists(f): subprocess.run(['curl','-sfL','-o',f,base+f],check=True)
     k=Kokoro('kokoro-v1.0.onnx','voices-v1.0.bin');out=[]
     for l in lines:
-        a,sr=k.create(l['text'],voice='am_michael',speed=0.92,lang='en-us')
+        a,sr=k.create(l['text'],voice=state.get('voice','am_michael'),speed=0.92,lang='en-us')
         out.append(np.concatenate([a,np.zeros(int(sr*.45))]))
     return out
 
@@ -68,14 +68,25 @@ def ask_groq(text):
     raise SystemExit(f'GROQ REFUSED ({r.status_code}): {r.text[:300]}')
 
 STYLE='High-quality cinematic 3D animation, creatures are eerie menacing monsters with real anatomy, limbs, claws and teeth, never round blobs or cute mascots, no gore, clearly animated not photographic, original characters not from any franchise, expressive faces, moody cinematic light, stylish teen adventure look, mature not babyish, atmospheric mystery'
-CREATURES={'Mossback':'a towering hunched forest beast of gnarled bark and hanging moss, long sinewy arms ending in hooked root claws, jagged antlers, deep-set burning amber eyes, wide mouth of splintered wooden fangs',
- 'Pip Shadow':'a lean crouching shadow stalker with a long spine, four thin jointed limbs, long black claws, a narrow horned head, slit glowing white eyes, needle teeth, smoke trailing from its back',
- 'Gloop':'a hulking swamp creature with slick dark teal scaly skin, a ridged back fin, webbed clawed hands, four yellow eyes, a wide jaw full of pointed teeth, dripping weeds',
- 'Lanternjaw':'a very tall gaunt purple-black creature with an underbite of long curved fangs, spindly limbs, ragged spiky fur, a sickly glowing lantern lure on a stalk, small piercing green eyes'}
-HUMANS={'Zuri':('a 16-year-old Black girl, two round hair puffs, yellow raincoat, red sneakers','af_sky'),
- 'Kofi':('a 17-year-old Black boy, short hair, round glasses, green hoodie, blue backpack','am_puck'),
- 'Meera':('a 19-year-old South Asian woman, long braid, purple jacket, star hair clip','af_bella'),
- 'Grandma Rose':('an elderly white woman, silver bun, pink cardigan, small spectacles','bf_emma')}
+CREATURES={'The Thorn Beast':'a huge gaunt beast with grey owl feathers over its shoulders, pale birch-branch antlers, long black talons, a fanged muzzle, sad silver eyes, brambles coiled around its arms, a ragged dark blue cloak',
+ 'The Wide Smile':'a very tall thin figure with ash-grey skin, an oversized bald head, a far too wide grin of small crowded teeth, tiny white pupils, long fingers, a torn dark green raincoat',
+ 'The Crawler':'a bony sand-coloured creature that moves on all fours with backwards-bending elbows, huge round amber eyes, a long jaw of uneven teeth, patchy wiry hair',
+ 'The Hollow Woman':'a pale woman-shaped spirit with deep empty black eye sockets, long dripping black hair, cracked porcelain-like skin, a faded grey nightgown, bare feet above the ground',
+ 'The Night Goblin':'a small hunched blue-grey creature with enormous bloodshot yellow eyes, pointed needle teeth, thin stick limbs, clawed toes, wisps of black hair',
+ 'The Tall Mask':'a towering stilt-legged stranger with a smooth cracked wooden mask, a painted crooked smile, a moth-eaten black coat and a crooked tall hat'}
+HUMANS={'Mimi':('a 6-year-old girl, short dark wavy hair, big brown eyes, brown plaid shirt, shorts','af_sky'),
+ 'Nia':('an 8-year-old Black girl, big puffy curly hair, round gold glasses, yellow shirt, denim dungarees','af_sky'),
+ 'Theo':('a 10-year-old boy, brown skin, curly black hair, beige cap, brown dungarees','am_puck'),
+ 'Ellie':('a 9-year-old girl, wavy blonde hair, freckles, rust red pinafore','af_sky'),
+ 'Jay':('an 18-year-old Black man, long locs with shaved sides, gold earring, yellow hoodie, dark jacket','am_puck'),
+ 'Tariq':('a 20-year-old man, warm brown skin, curly dark hair, amber eyes, white collared shirt','am_michael'),
+ 'Amara':('a 23-year-old Black woman, large curly afro, gold hoop earrings, mustard yellow sweater','af_bella'),
+ 'Isabel':('a 26-year-old Latina woman, long wavy brown hair, olive embroidered jacket, black skirt','af_heart'),
+ 'Leo':('a 28-year-old man, swept-back dark hair, grey-blue eyes, long black hooded coat over a white shirt','am_michael'),
+ 'Mr Otieno':('a 48-year-old Black man, greying short hair, moustache, checked brown jacket','am_michael'),
+ 'Grandma Rose':('a 74-year-old woman, silver bun, small spectacles, pink cardigan','bf_emma'),
+ 'Grandpa Musa':('a 78-year-old Black man, white beard, flat cap, green knitted cardigan, walking stick','am_michael')}
+TITLES=['The Forbidden Love','Beauty and the Beast','The Naughty Child Who Never Listened','The House by the Hill','The Haunted Forest','Something Appeared','The Face Behind the Bedroom Window','Something Was Standing at the End of My Bed','The Stranger Who Appeared in Every Family Photo','I Saw Someone Watching Me From the Ceiling','There Was a Little Girl Standing in the Empty Road','Something Was Hiding Behind the Shower Curtain','The Man Who Appeared in My Mirror Wasn\'t Me','I Woke Up to Find Someone Standing Beside Me','My Security Camera Captured Someone Who Wasn\'t There','Something Followed Me Home From the Forest','The Elevator Opened to a Floor That Didn\'t Exist','I Heard My Mother Calling, But She Wasn\'t Home','A Stranger Was Sitting in My Back Seat','The Shadow That Moved When I Didn\'t','Someone Kept Knocking From Inside My Wardrobe','The Child in the Photograph Wasn\'t Human','Every Night, The Same Woman Stood Outside','My Neighbour\'s House Had Been Empty for 20 Years','I Checked the Baby Monitor and Saw Something Terrifying','The Figure at the Window Disappeared When I Blinked']
 current=''
 
 def script():
@@ -87,11 +98,24 @@ def script():
     if state.get('v')!=22:
         state={'v':22,'part':1,'parts':random.choice([3,4,5]) if random.random()<.35 else 1,'creature':random.choice(list(CREATURES)),'humans':random.sample(list(HUMANS),random.choice([1,2])),'story':'','outline':[],'setting':''}
     state.setdefault('track',count)
+    if state['part']==1 and not state.get('name'):
+        used={p.get('name') for p in past};state['name']=next((x for x in ('The Forbidden Love','Beauty and the Beast','The Naughty Child Who Never Listened') if x not in used),None) or random.choice([x for x in TITLES if x not in used] or TITLES)
+        h=random.choice(list(HUMANS));state['humans']=[h]+random.sample([x for x in HUMANS if x!=h],random.choice([0,0,1]));state['voice']=HUMANS[h][1]
+        if state['name']=='The Forbidden Love':
+            state['humans']=[random.choice(['Amara','Isabel']),random.choice(['Tariq','Leo'])];state['voice']=HUMANS[state['humans'][0]][1];state['parts']=3
+    if state.get('name')=='Beauty and the Beast' and state['part']==1:
+        state.update(creature='The Thorn Beast',humans=['Amara'],voice=HUMANS['Amara'][1],parts=4)
+    if state.get('name')=='The Naughty Child Who Never Listened' and state['part']==1:
+        state.update(humans=['Theo','Grandma Rose'],voice=HUMANS['Theo'][1],parts=3)
     k=state['part'];n=state['parts'];current=state['creature']
     people={current:CREATURES[current],**{h:HUMANS[h][0] for h in state['humans']}}
     end='a memorable happy or surprising ending' if k==n else 'a cliffhanger the next part continues exactly'
     tone=random.choice(['spooky mystery','clever mystery','treasure adventure','survival adventure without injury','strange discovery'])
-    draft=ask_groq(f'You are an animated film director and screenwriter making part {k} of {n} of an original story family-friendly mystery and adventure with strong teen and general audience appeal, never preschool style: smart clues, real stakes, natural dialogue, no baby talk, moral lectures or nursery humour. Tone: {tone}. Let the story decide the setting and vary it: city rooftops, coast, forest, school, station, desert, space or anywhere it needs. No gore, injury, death, weapons or cruelty; nobody is taken or harmed; never suggest the creature is real. Characters, never change them: {people}. Story so far: {state["story"]}\nPlan: {state["outline"]}\nSetting: {state["setting"]}\nPast episodes, do not repeat their plots: {past}\nExactly 9 scenes, 11 to 12 words each, each following from the one before. Scene 1 is a visually surprising hook, then introduce, build the mystery, twist, and {end}. A scene may be a short quote spoken by one character: then set speaker to that name, else narrator. "expression" is the exact facial expression of each visible character (warm smile, wide eyes, frown), and "gesture" is the exact hand action named in the line (adjusting spectacles with fingers on the frame), never a neutral pose. If a line or moment calls for a silhouette or unseen creature, list it in "hidden", not fully shown. Each "who" lists only characters physically present in that shot; someone heard by voice, phone, radio or memory is never listed or drawn, and there are no holograms or floating portraits unless the story truly needs one. Each "image" names each character, has at most two characters, shows only the exact narrated moment: who, where they stand, action, facial expression, background, time, weather, lighting, objects. "cta" is one playful, not frightening, line asking viewers to like and subscribe{" to see what happens next" if k<n else ""}.\nReply only JSON: {{"title":"max 6 words","setting":"","outline":["per part"],"summary":"","cta":"","caption":"a question and 5 hashtags","lines":[{{"text":"","speaker":"","who":["Name"],"image":"","expression":"","gesture":"","hidden":["Name"],"shot":"","move":"push_in, pull_out, pan_left or pan_right","weather":"rain, fog, fireflies, leaves, snow or none","sfx":"footsteps, creak, knock, engine, creature, wind, crickets, heartbeat, magic, silence or none"}}]}}')
+    brief=f'The story is titled "{state["name"]}" and must deliver exactly that moment. Narrate in first person as the first listed human ("I"), in words suiting that age. Children are never hurt, grabbed or in graphic danger, and end up safe or the story stops on a mystery. The creature is what appears; build dread, reveal it slowly. Choose the setting the title needs, such as a house, forest, road, car or old building, not necessarily a city. ' if state.get('name') else ''
+    if state.get('name')=='The Forbidden Love': brief+='This is a tasteful, mysterious romance between the two adult humans: something forbids them to meet, and the creature guards that secret. Longing and suspense, nothing sexual. '
+    if state.get('name')=='Beauty and the Beast': brief+='Write an original retelling of the old French fairy tale with these characters and new events, borrowing nothing from any film version: a mysterious cursed house, fear turning to trust, a tasteful romance between adults. The Thorn Beast is the Beast. '
+    if state.get('name')=='The Naughty Child Who Never Listened': brief+='A spooky but safe cautionary tale: Theo keeps ignoring Grandma Rose, breaks one clear warning, meets the creature, learns why it mattered and gets home safe. No punishment or harm. '
+    draft=ask_groq(brief+f'You are an animated film director and screenwriter making part {k} of {n} of an original story family-friendly mystery and adventure with strong teen and general audience appeal, never preschool style: smart clues, real stakes, natural dialogue, no baby talk, moral lectures or nursery humour. Tone: {tone}. Let the story decide the setting and vary it: city rooftops, coast, forest, school, station, desert, space or anywhere it needs. No gore, injury, death, weapons or cruelty; nobody is taken or harmed; never suggest the creature is real. Characters, never change them: {people}. Story so far: {state["story"]}\nPlan: {state["outline"]}\nSetting: {state["setting"]}\nPast episodes, do not repeat their plots: {past}\nExactly 9 scenes, 11 to 12 words each, each following from the one before. Scene 1 is a visually surprising hook, then introduce, build the mystery, twist, and {end}. A scene may be a short quote spoken by one character: then set speaker to that name, else narrator. "expression" is the exact facial expression of each visible character (warm smile, wide eyes, frown), and "gesture" is the exact hand action named in the line (adjusting spectacles with fingers on the frame), never a neutral pose. If a line or moment calls for a silhouette or unseen creature, list it in "hidden", not fully shown. Each "who" lists only characters physically present in that shot; someone heard by voice, phone, radio or memory is never listed or drawn, and there are no holograms or floating portraits unless the story truly needs one. Each "image" names each character, has at most two characters, shows only the exact narrated moment: who, where they stand, action, facial expression, background, time, weather, lighting, objects. "cta" is one playful, not frightening, line asking viewers to like and subscribe{" to see what happens next" if k<n else ""}.\nReply only JSON: {{"title":"max 6 words","setting":"","outline":["per part"],"summary":"","cta":"","caption":"a question and 5 hashtags","lines":[{{"text":"","speaker":"","who":["Name"],"image":"","expression":"","gesture":"","hidden":["Name"],"shot":"","move":"push_in, pull_out, pan_left or pan_right","weather":"rain, fog, fireflies, leaves, snow or none","sfx":"footsteps, creak, knock, engine, creature, wind, crickets, heartbeat, magic, silence or none"}}]}}')
     d=ask_groq('Quality control: fix any scene where the image does not match its line, something happens too early, place, time, weather or positions change without reason, a sound has no visible cause, content feels babyish or is too disturbing for a family, or the ending fails. Keep the same JSON keys and 9 scenes. Reply only corrected JSON.\n'+json.dumps(draft))
     if len(d.get('lines',[]))<6: d=draft
     d={**draft,**d}
@@ -99,7 +123,7 @@ def script():
     state['setting']=state['setting'] or d.get('setting','')
     state['outline']=state['outline'] or d.get('outline',[])
     state['story']+=f" Part {k}: {d.get('summary','')}"
-    d['title']=(d.get('title') or 'The Night Visitor')[:50]+(f' - Part {k} of {n}' if n>1 else '')
+    d['title']=(state.get('name') or d.get('title') or 'Something Appeared')[:60]+(f' - Part {k} of {n}' if n>1 else '')
     call=d.get('cta') or 'Like and subscribe for another creature story!'
     d['caption']=call+' '+(d.get('caption') or '#cartoon #animation #story #shorts #fiction')
     for i,l in enumerate(d['lines']):
@@ -107,9 +131,9 @@ def script():
     last=dict(d['lines'][-1],text=call,sfx='none');last.pop('voice',None);d['lines'].append(last)
     d['mood']='';shots.clear();shots.extend(d['lines']);made.clear();cues.clear()
     cues.extend(l.get('sfx','none') for l in d['lines'])
-    record.update(title=d['title'],creature=current,summary=d.get('summary',''))
+    record.update(name=state.get('name'),title=d['title'],creature=current,summary=d.get('summary',''))
     json.dump({'id':int(time.time()),'part':k,'parts':n,'bible':people,**d},open('story.json','w'),indent=1)
-    print('CARTOON V22: part',k,'of',n,'|',current,'|',d['title'])
+    print('CREEPY V29: part',k,'of',n,'|',current,'|',d['title'])
     return d
 
 made={};cues=[];record={}
@@ -265,7 +289,7 @@ def wind(): x=t(3);return noise(len(x),90)*np.sin(np.pi*x/3)**2*1.6
 def crickets(): x=t(2.5);return sine(4300,x)*(sine(28,x)>0)*(sine(1.6,x)>0)*.05
 def magic(): x=t(1.2);return sum(sine(f,x)*np.exp(-((x-i*.12)%9)*7) for i,f in enumerate((784,988,1175,1568)))*.07
 def creature():
-    pitch={'Mossback':70,'Pip Shadow':520,'Gloop':230,'Lanternjaw':330}.get(current,200);x=t(.9)
+    pitch={'The Wide Smile':140,'The Crawler':260,'The Hollow Woman':520,'The Night Goblin':380,'The Tall Mask':75,'The Thorn Beast':90}.get(current,200);x=t(.9)
     return np.sin(2*np.pi*np.cumsum(pitch*(1+.35*sine(5,x)+.3*x))/SR)*np.sin(np.pi*x/.9)*.3
 
 def soundtrack(clips):
