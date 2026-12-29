@@ -108,7 +108,7 @@ def script():
     if state.get('name')=='The Naughty Child Who Never Listened' and state['part']==1:
         state.update(humans=['Theo','Grandma Rose'],voice=HUMANS['Theo'][1],parts=3)
     k=state['part'];n=state['parts'];current=state['creature']
-    people={current:CREATURES[current],**{h:HUMANS[h][0] for h in state['humans']}}
+    people=state.get('people') or {current:CREATURES.get(current,current),**{h:HUMANS[h][0] for h in state['humans'] if h in HUMANS}}
     end='a memorable happy or surprising ending' if k==n else 'a cliffhanger the next part continues exactly'
     tone=random.choice(['spooky mystery','clever mystery','treasure adventure','survival adventure without injury','strange discovery'])
     brief=f'The story is titled "{state["name"]}" and must deliver exactly that moment. Narrate in first person as the first listed human ("I"), in words suiting that age. Children are never hurt, grabbed or in graphic danger, and end up safe or the story stops on a mystery. The creature is what appears; build dread, reveal it slowly. Choose the setting the title needs, such as a house, forest, road, car or old building, not necessarily a city. ' if state.get('name') else ''
@@ -133,7 +133,7 @@ def script():
     cues.extend(l.get('sfx','none') for l in d['lines'])
     record.update(name=state.get('name'),title=d['title'],creature=current,summary=d.get('summary',''))
     json.dump({'id':int(time.time()),'part':k,'parts':n,'bible':people,**d},open('story.json','w'),indent=1)
-    print('CREEPY V29: part',k,'of',n,'|',current,'|',d['title'])
+    print('CREEPY V30: part',k,'of',n,'|',current,'|',d['title'])
     return d
 
 made={};cues=[];record={}
